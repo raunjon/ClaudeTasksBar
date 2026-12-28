@@ -12,12 +12,15 @@ public struct Session: Identifiable, Codable, Hashable {
     public let statusUpdatedAt: Double?
     /// The desktop app's own id for the session ("local_…"); absent for terminal sessions.
     public let hostSessionId: String?
+    /// The claude.ai id for the session ("session_…"), used for the web/iPhone link; may be absent.
+    public let bridgeSessionId: String?
 
     public init(pid: Int32, sessionId: String, cwd: String, name: String?, status: String?,
-                entrypoint: String?, startedAt: Double?, statusUpdatedAt: Double?, hostSessionId: String? = nil) {
+                entrypoint: String?, startedAt: Double?, statusUpdatedAt: Double?, hostSessionId: String? = nil,
+                bridgeSessionId: String? = nil) {
         self.pid = pid; self.sessionId = sessionId; self.cwd = cwd; self.name = name; self.status = status
         self.entrypoint = entrypoint; self.startedAt = startedAt; self.statusUpdatedAt = statusUpdatedAt
-        self.hostSessionId = hostSessionId
+        self.hostSessionId = hostSessionId; self.bridgeSessionId = bridgeSessionId
     }
 
     public var id: String { sessionId }
@@ -34,6 +37,15 @@ public struct Session: Identifiable, Codable, Hashable {
     /// Link the widget uses; the menu bar app receives it and forwards to `claudeURL`.
     public var widgetURL: URL? {
         hostSessionId.flatMap { URL(string: "claudetasks://session/\($0)") }
+    }
+
+    /// Opens this session on claude.ai (or in the Claude iPhone app, if it claims the link).
+    public var webURL: URL? { bridgeSessionId.flatMap(Self.webURL(bridgeSessionId:)) }
+
+    /// Only ids shaped like "session_…" become links; anything else gets nil.
+    public static func webURL(bridgeSessionId id: String) -> URL? {
+        guard id.range(of: #"^session_[A-Za-z0-9]{1,64}$"#, options: .regularExpression) != nil else { return nil }
+        return URL(string: "https://claude.ai/code/\(id)")
     }
 
     /// Claude's own "Sessions waiting for you" view.
@@ -69,8 +81,10 @@ public struct Session: Identifiable, Codable, Hashable {
 /// which session processes are still alive, so the app writes the filtered list here.
 public struct Snapshot: Codable {
     public var sessions: [Session]
+    /// When the Mac app uploaded this copy to iCloud; nil in the local file the Mac widget reads.
+    public var updatedAt: Date?
 
-    public init(sessions: [Session]) { self.sessions = sessions }
+    public init(sessions: [Session], updatedAt: Date? = nil) { self.sessions = sessions; self.updatedAt = updatedAt }
 
     public var waiting: [Session] { sessions.filter { $0.state == .waiting } }
     public var busy: [Session] { sessions.filter { $0.state == .busy } }
