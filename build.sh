@@ -60,9 +60,34 @@ cat > "$APPEX/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
+# iPhone sync (optional): CloudKit needs a provisioning profile for this app id with the iCloud
+# capability and our container. Without MAC_PROFILE the app is signed as before and sync stays off.
+#   MAC_PROFILE=~/Downloads/ClaudeTasksBar.provisionprofile TEAM_ID=ABCDE12345 ./build.sh install
+# CK_ENV=Production if the iPhone app is a TestFlight/App Store build (default: Development).
+APP_SIGN_ARGS=()
+if [[ -n "${MAC_PROFILE:-}" ]]; then
+  : "${TEAM_ID:?set TEAM_ID (your Apple Developer team id) along with MAC_PROFILE}"
+  cp "$MAC_PROFILE" "$APP/Contents/embedded.provisionprofile"
+  cat > build/App.entitlements <<ENT
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>com.apple.application-identifier</key><string>$TEAM_ID.local.claudetasksbar</string>
+  <key>com.apple.developer.team-identifier</key><string>$TEAM_ID</string>
+  <key>com.apple.developer.icloud-services</key><array><string>CloudKit</string></array>
+  <key>com.apple.developer.icloud-container-identifiers</key><array><string>iCloud.local.claudetasksbar</string></array>
+  <key>com.apple.developer.icloud-container-environment</key><string>${CK_ENV:-Development}</string>
+</dict>
+</plist>
+ENT
+  APP_SIGN_ARGS=(--entitlements build/App.entitlements)
+  echo "iPhone sync: on (CloudKit ${CK_ENV:-Development})"
+fi
+
 # Sign inside-out: the extension (sandboxed) first, then the app around it.
 codesign --force --sign "$SIGN_ID" --entitlements Support/Widget.entitlements "$APPEX"
-codesign --force --sign "$SIGN_ID" "$APP"
+codesign --force --sign "$SIGN_ID" ${APP_SIGN_ARGS[@]+"${APP_SIGN_ARGS[@]}"} "$APP"
 echo "Built $APP"
 
 if [[ "${1:-}" == "install" ]]; then
