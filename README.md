@@ -2,9 +2,7 @@
 
 A macOS menu bar app, floating panel and desktop widget that show every Claude Code session you have running, and which ones are waiting on you.
 
-[![Claude Tasks launch video](docs/media/brag.jpg)](docs/media/brag.mp4)
-
-*Click the image to play the 22-second video.*
+https://github.com/user-attachments/assets/dded13d9-3542-47a4-a8b1-431034362f58
 
 ## What it does
 
